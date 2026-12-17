@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud-Based Bus Pass System</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:900px;margin:30px auto;padding:0 16px;color:#202733}
+h1{color:#174a7e}form{display:grid;gap:10px;max-width:480px}
+input,select,button{font:inherit;padding:11px;border:1px solid #bdc8d4;border-radius:6px}
+button{background:#174a7e;color:white;border:0;cursor:pointer}
+#message{font-weight:bold;min-height:24px}.pass{border:1px solid #d5dce4;padding:12px;border-radius:8px;margin:9px 0}
+small{color:#596574}
+</style></head>
+<body>
+<h1>Cloud-Based Bus Pass System</h1>
+<p>Apply for a demo bus pass. The server calculates the fare from the selected route.</p>
+<form id="apply">
+<input name="name" placeholder="Passenger name" required>
+<input name="email" type="email" placeholder="Email address" required>
+<select name="route" required>
+<option value="">Choose a route</option>
+{% for route, fare in routes.items() %}
+<option value="{{ route }}">{{ route }} — ₹{{ fare }}</option>
+{% endfor %}
+</select>
+<button type="submit">Apply for bus pass</button>
+</form>
+<p id="message" role="status"></p>
+<h2>Pass applications</h2>
+<div id="passes">Loading…</div>
+<script>
+const form=document.querySelector("#apply"), message=document.querySelector("#message");
+async function refresh(){
+ const res=await fetch("/api/passes"), items=await res.json(), target=document.querySelector("#passes");
+ target.replaceChildren();
+ if(!items.length){target.textContent="No applications yet.";return;}
+ items.forEach(p=>{
+  const card=document.createElement("div");card.className="pass";
+  const title=document.createElement("strong");title.textContent=`${p.pass_id} — ${p.name}`;
+  const detail=document.createElement("div");detail.textContent=`${p.route} | Fare: ₹${p.fare} | Status: ${p.status}`;
+  const email=document.createElement("small");email.textContent=p.email;
+  card.append(title,detail,email);target.append(card);
+ });
+}
+form.addEventListener("submit",async e=>{
+ e.preventDefault();message.textContent="Submitting…";
+ const payload=Object.fromEntries(new FormData(form).entries());
+ const res=await fetch("/api/passes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ const data=await res.json();message.textContent=data.message||data.error;
+ message.style.color=res.ok?"green":"#b42318";
+ if(res.ok){message.textContent+=` Pass ID: ${data.pass_id}. Fare: ₹${data.fare}.`;form.reset();refresh();}
+});
+refresh();
+</script></body></html>
